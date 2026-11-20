@@ -1,9 +1,9 @@
 # Spicetify
 
-**Mod Settings Menu** is a custom plugin to organize your account dropdown custom plugin settings pages.
+**Mod Settings Menu** is a custom plugin to store your account dropdown custom plugin settings pages.
 
 > [!CAUTION]
-> I cannot guarantee that this works for every single plugin, I just did this for MY conviencience so maybe only MY plugins work.
+> I cannot guarantee that this works for every single plugin, **This may not work as intended on your end.**
 
 ## Installation
 
