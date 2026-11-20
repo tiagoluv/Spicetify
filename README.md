@@ -1,6 +1,14 @@
 # Spicetify
 
-Custom CSS stored in Marketplace > + Add CSS
+> [!CAUTION]
+> This was made for MY convenience, with MY setup. **This may look bad on your end.**
+
+## Installation
+
+Install this custom CSS snippet in **Marketplace > Snippets > + Add CSS**
+###### Yes, the button in the bottom right corner.
+
+### Now, set this code:
 
 ``` css
 /* Base styles */
@@ -206,3 +214,5 @@ html:not(.spotify__container--is-desktop.fullscreen) body.global-nav-centered.wi
     margin: 6px 0px !important;
 }
 ```
+
+What you set as the name or image of the custom css snippet is up to you.
