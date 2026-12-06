@@ -2,15 +2,22 @@
 
 **Mod Settings Menu** is a custom plugin to store your account dropdown custom plugin settings pages.
 
-> [!CAUTION]
-> I cannot guarantee that this works for every single plugin, **This may not work as intended on your end.**
-
 ## Installation
 
 Set the `.js` file available in your Spicetify `AppData\Roaming\spicetify\Extensions` directory.
 
+> [!WARNING]
+> **It might come by default with my extensions with my settings, if some of your plugins disappear that's why!**
+>
+> **You can modify the settings at any time in the gear icon.**
+
 ## Showcase
 
-![Mod Menu Settings](https://github.com/tiagoluv/Spicetify/blob/main/assets/C4BD2F16-E707-4E4D-9E1C-871D5CACA590.png?raw=true)
+In the account dropdown, there will be a new dropdown called "Mod Settings", it shows all the plugins you have installed:
 
-Also, I vibecoded this with Gemini. I have no idea how this works.
+![In account dropdown](https://github.com/tiagoluv/Spicetify/blob/main/assets/54D8D9AA-F831-45CD-BDBB-D95B669F2777.png)
+
+You can modify the plugins that show on the account dropdown in the gear icon, and you can also hide individual ones:
+
+![In Mod Settings Menu settings page](https://github.com/tiagoluv/Spicetify/blob/main/assets/41FD7888-8673-46A8-939A-498961935578.png)
+
