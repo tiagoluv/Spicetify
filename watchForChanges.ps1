@@ -3,13 +3,19 @@
 #
 # Watches every file directly inside the Spicetify Extensions folder (not
 # just trackTags.js). When any file's last-write time changes, or a new
-# file appears, runs "spicetify apply".
+# file appears, runs "spicetify apply" and plays a notification sound
+# (17208361335.ogg, next to this script).
 #
 # While running:
-#   Ctrl+A  -> runs "spicetify apply" on demand (skipped if a spicetify
-#              command is already in progress)
-#   Ctrl+E  -> runs "spicetify enable-devtools" on demand (same guard)
-#   Ctrl+C  -> stops the watcher
+#   A        -> runs "spicetify apply" on demand (skipped if a spicetify
+#               command is already in progress)
+#   E        -> runs "spicetify enable-devtools" on demand (same guard)
+#   0        -> set sound volume to 100%
+#   1..9     -> set sound volume to 10%..90% (digit x 10%)
+#   S        -> toggle mute on/off
+#   Ctrl+C   -> stops the watcher
+#
+# Default volume: 30%.
 #
 # Launch order:
 #   1. Self-relaunch in a proper PowerShell window if double-clicked/blocked.
@@ -26,10 +32,10 @@ if ($MyInvocation.MyCommand.Path -and -not $env:WATCHFORCHANGES_RELAUNCHED) {
     $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
     if ($pwsh) {
         Start-Process -FilePath $pwsh.Source `
-            -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $scriptPath)
+            -ArgumentList @("-NoExit", "-STA", "-ExecutionPolicy", "Bypass", "-File", $scriptPath)
     } else {
         Start-Process -FilePath "powershell.exe" `
-            -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $scriptPath)
+            -ArgumentList @("-NoExit", "-STA", "-ExecutionPolicy", "Bypass", "-File", $scriptPath)
     }
     exit
 }
@@ -61,10 +67,67 @@ if (-not (Test-Path $folder)) {
     exit 1
 }
 
-# --- 3. Watch loop ----------------------------------------------------------
+# --- 3. Sound setup -----------------------------------------------------
+# Needs STA apartment state (set above via -STA on relaunch) for
+# System.Windows.Media.MediaPlayer, which supports per-play .Volume
+# control (0.0-1.0) and plays .ogg natively via Media Foundation.
+Add-Type -AssemblyName PresentationCore -ErrorAction SilentlyContinue
+
+$soundPath = Join-Path $PSScriptRoot "17208361335.ogg"
+$script:soundAvailable = Test-Path $soundPath
+if (-not $script:soundAvailable) {
+    Write-Host "Warning: sound file not found at $soundPath - change sound disabled." -ForegroundColor DarkYellow
+}
+
+$script:volume = 0.30   # default 30%
+$script:muted = $false
+
+function Set-WatcherVolume {
+    param([double]$Level)
+    $script:volume = [Math]::Max(0.0, [Math]::Min(1.0, $Level))
+    $pct = [int]([Math]::Round($script:volume * 100))
+    $muteNote = if ($script:muted) { " (currently muted)" } else { "" }
+    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Volume set to $pct%$muteNote" -ForegroundColor Magenta
+}
+
+function Toggle-WatcherMute {
+    $script:muted = -not $script:muted
+    $state = if ($script:muted) { "MUTED" } else { "unmuted" }
+    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Sound $state" -ForegroundColor Magenta
+}
+
+function Play-ChangeSound {
+    if (-not $script:soundAvailable) { return }
+    if ($script:muted) { return }
+    try {
+        $player = New-Object System.Windows.Media.MediaPlayer
+        $player.Volume = $script:volume
+        $player.Open([Uri]$soundPath)
+        # MediaFailed/MediaEnded handlers close and release the player once done.
+        $player.add_MediaEnded({ $player.Close() })
+        $player.add_MediaFailed({ $player.Close() })
+        $player.Play()
+    } catch {
+        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Could not play sound: $_" -ForegroundColor DarkYellow
+    }
+}
+
+# --- 4. Watch loop ----------------------------------------------------------
 Write-Host "Watching every file in: $folder" -ForegroundColor Yellow
-Write-Host "Ctrl+A = run 'spicetify apply' on demand. Ctrl+E = run 'spicetify enable-devtools' on demand. Ctrl+C = stop." -ForegroundColor Yellow
 Write-Host ""
+Write-Host "Shortcuts:" -ForegroundColor Yellow
+Write-Host "  A" -ForegroundColor Cyan -NoNewline
+Write-Host "        = run 'spicetify apply' on demand"
+Write-Host "  E" -ForegroundColor Cyan -NoNewline
+Write-Host "        = run 'spicetify enable-devtools' on demand"
+Write-Host "  0..9" -ForegroundColor Magenta -NoNewline
+Write-Host "    = set volume (0=100%, 1=10%, ... 9=90%)"
+Write-Host "  S" -ForegroundColor Magenta -NoNewline
+Write-Host "        = toggle mute"
+Write-Host "  Ctrl+C" -ForegroundColor Red -NoNewline
+Write-Host "   = stop the watcher"
+Write-Host ""
+Set-WatcherVolume -Level $script:volume
 
 # Busy flag so the hotkey and the file-change trigger never run a spicetify
 # command on top of another one still in progress.
@@ -95,19 +158,33 @@ Get-ChildItem -Path $folder -File -ErrorAction SilentlyContinue | ForEach-Object
     $fileStates[$_.FullName] = $_.LastWriteTimeUtc
 }
 
+# Map digit keys to volume fractions: 0 -> 100%, 1 -> 10%, ... 9 -> 90%.
+$digitVolumes = @{
+    [ConsoleKey]::D0 = 1.0;  [ConsoleKey]::D1 = 0.10; [ConsoleKey]::D2 = 0.20
+    [ConsoleKey]::D3 = 0.30; [ConsoleKey]::D4 = 0.40; [ConsoleKey]::D5 = 0.50
+    [ConsoleKey]::D6 = 0.60; [ConsoleKey]::D7 = 0.70; [ConsoleKey]::D8 = 0.80
+    [ConsoleKey]::D9 = 0.90
+    [ConsoleKey]::NumPad0 = 1.0;  [ConsoleKey]::NumPad1 = 0.10; [ConsoleKey]::NumPad2 = 0.20
+    [ConsoleKey]::NumPad3 = 0.30; [ConsoleKey]::NumPad4 = 0.40; [ConsoleKey]::NumPad5 = 0.50
+    [ConsoleKey]::NumPad6 = 0.60; [ConsoleKey]::NumPad7 = 0.70; [ConsoleKey]::NumPad8 = 0.80
+    [ConsoleKey]::NumPad9 = 0.90
+}
+
 while ($true) {
     Start-Sleep -Milliseconds 1000
 
-    # --- Ctrl+E hotkey check (non-blocking) ---
+    # --- Hotkey check (non-blocking) ---
     try {
         while ([Console]::KeyAvailable) {
             $key = [Console]::ReadKey($true)
-            if ($key.Modifiers -band [ConsoleModifiers]::Control) {
-                if ($key.Key -eq [ConsoleKey]::E) {
-                    Invoke-SpicetifyCommand -SpicetifyArgs @("enable-devtools") -Label "enable-devtools"
-                } elseif ($key.Key -eq [ConsoleKey]::A) {
-                    Invoke-SpicetifyCommand -SpicetifyArgs @("apply") -Label "apply"
-                }
+            if ($key.Key -eq [ConsoleKey]::E) {
+                Invoke-SpicetifyCommand -SpicetifyArgs @("enable-devtools") -Label "enable-devtools"
+            } elseif ($key.Key -eq [ConsoleKey]::A) {
+                Invoke-SpicetifyCommand -SpicetifyArgs @("apply") -Label "apply"
+            } elseif ($key.Key -eq [ConsoleKey]::S) {
+                Toggle-WatcherMute
+            } elseif ($digitVolumes.ContainsKey($key.Key)) {
+                Set-WatcherVolume -Level $digitVolumes[$key.Key]
             }
         }
     } catch {
@@ -137,6 +214,7 @@ while ($true) {
     }
 
     if ($changed) {
+        Play-ChangeSound
         Invoke-SpicetifyCommand -SpicetifyArgs @("apply") -Label "apply"
     }
 }
