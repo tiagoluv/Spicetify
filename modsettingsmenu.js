@@ -1,15 +1,6 @@
 (function ModSettingsDropdown() {
     const STORAGE_KEY = "mod-settings-menu:config";
-    const DEFAULT_KEYWORDS = [
-        "moderneq",
-        "experimental features",
-        "youtube link",
-        "cache config",
-        "startup page",
-        "syncify",
-        "spicy lyrics",
-        "track tags"
-    ];
+    const DEFAULT_KEYWORDS = [];
 
     // Config is persisted in localStorage so it survives Spotify restarts.
     // Shape: { keywords: string[], hidden: string[], showIcons: boolean }
