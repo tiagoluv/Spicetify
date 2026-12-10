@@ -6,9 +6,7 @@
 
 Set the `.js` file available in your Spicetify `AppData\Roaming\spicetify\Extensions` directory.
 
-> [!WARNING]
-> **It might come by default with my extensions with my settings, if some of your plugins disappear that's why!**
->
+> [!NOTE]
 > **You can modify the settings at any time in the gear icon.**
 
 ## Showcase
