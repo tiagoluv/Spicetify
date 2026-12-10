@@ -2,8 +2,6 @@
 
 **WatchForChanges** is a developer plugin to assist in applying custom extensions for testing purposes.
 
-The whole code runs on `watchForChanges.ps1`
-
 | Shortcut | What it does |
 | --- | --- |
 | A | Runs `spicetify apply` |
@@ -13,12 +11,13 @@ The whole code runs on `watchForChanges.ps1`
 | S | Shushes change detected sound |
 
 ## What it does
-- You open `watchForChanges.cmd`,
-- It stops any other copy of this script already running,
+You open watchForChanges with the .cmd file or thru powershell, then it does this:
+- The script stops any other copy of it already running,
 - It runs `spicetify enable-devtools` once on launch,
 - It watches your files on `...\AppData\Roaming\spicetify\Extensions` for any change,
-- **When it detects a change, it automatically runs `spicetify apply` for you and plays a [sound](https://create.roblox.com/store/asset/17208361335/Roblox-GUI-Notification-High),**
-- You can also open a port on your network for agents to help you develop code by accessing your client's developer tools.
+- When it detects a change, it automatically runs `spicetify apply` for you and plays a [sound](https://create.roblox.com/store/asset/17208361335/Roblox-GUI-Notification-High),
+
+You can also open a port on your network with for agents to help you develop code by accessing your client's developer tools, read below.
 
 ## Spotify Debuggable
 Pressing `D` gives agents live access to elements, console, logs, and the ability to run arbitrary code inside Spotify.
