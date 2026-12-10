@@ -4,19 +4,26 @@
 
 The whole code runs on `watchForChanges.ps1`
 
-| Shortcut | Action |
+| Shortcut | What it does |
 | --- | --- |
-| Ctrl + A | `spicetify apply` |
-| Ctrl + E | `spicetify enable-devtools` |
-| 0..9 | Volume slider for change detected sound |
-| S | Mutes change detected sound |
+| A | Runs `spicetify apply` |
+| E | Runs `spicetify enable-devtools` |
+| D | Launch [Spotify Debuggable](#spotify-debuggable) |
+| 0 -> 9 | Volume slider for change detected sound |
+| S | Shushes change detected sound |
 
 ## What it does
 - You open `watchForChanges.cmd`,
 - It stops any other copy of this script already running,
 - It runs `spicetify enable-devtools` once on launch,
-- It watches for files on your `...\AppData\Roaming\spicetify\Extensions`,
-- **Whenever it detects a change, it runs `spicetify apply` for you and plays a [sound](https://create.roblox.com/store/asset/17208361335/Roblox-GUI-Notification-High).**
+- It watches your files on `...\AppData\Roaming\spicetify\Extensions` for any change,
+- **When it detects a change, it automatically runs `spicetify apply` for you and plays a [sound](https://create.roblox.com/store/asset/17208361335/Roblox-GUI-Notification-High),**
+- You can also open a port on your network for agents to help you develop code by accessing your client's developer tools.
+
+## Spotify Debuggable
+Pressing `D` gives agents live access to elements, console, logs, and the ability to run arbitrary code inside Spotify.
+
+This mode switches on a developer door for it, listening at `127.0.0.1:9222` on your network only.
 
 ## Recommended
 

@@ -15,7 +15,7 @@
 #   A        -> runs "spicetify apply" on demand (skipped if a spicetify
 #               command is already in progress)
 #   E        -> runs "spicetify enable-devtools" on demand (same guard)
-#   D        -> Open Spotify DevTools to network: relaunches Spotify
+#   D        -> Launch Spotify Debuggable: relaunches Spotify
 #               debuggable (--remote-debugging-port) and starts/ensures
 #               spotifyConsoleLogger.ps1 is running, so Claude can read live
 #               console/error output from logs\spotify-console.log. Kills
@@ -133,21 +133,32 @@ function Play-ChangeSound {
 }
 
 # --- 4. Watch loop ----------------------------------------------------------
+
+# OSC-8 terminal hyperlink helper. Renders as a real ctrl-click-able link in
+# terminals that support it (Windows Terminal, VS Code's terminal, etc.) -
+# falls back to just printing the raw escape codes (harmless but ugly) on
+# legacy conhost / older terminal hosts that don't support OSC-8.
+$script:esc = [char]27
+function Write-Hyperlink {
+    param([string]$Url, [string]$Text, [string]$Color = "White")
+    Write-Host "$script:esc]8;;$Url$script:esc\$Text$script:esc]8;;$script:esc\" -ForegroundColor $Color -NoNewline
+}
+
 Write-Host "Watching every file in: $folder" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "Shortcuts:" -ForegroundColor Yellow
 Write-Host "  A" -ForegroundColor Cyan -NoNewline
-Write-Host "        = run 'spicetify apply' on demand"
+Write-Host "        = Runs spicetify apply"
 Write-Host "  E" -ForegroundColor Cyan -NoNewline
-Write-Host "        = run 'spicetify enable-devtools' on demand"
+Write-Host "        = Runs spicetify enable-devtools"
 Write-Host "  D" -ForegroundColor DarkYellow -NoNewline
-Write-Host "        = Open Spotify DevTools to network"
-Write-Host "  0..9" -ForegroundColor Magenta -NoNewline
-Write-Host "    = set volume (0=100%, 1=10%, ... 9=90%)"
+Write-Host "        = " -NoNewline
+Write-Hyperlink -Url "https://github.com/tiagoluv/Spicetify/blob/watchforchanges/README.md#spotify-debuggable" -Text "Launch Spotify Debuggable"
+Write-Host ""
+Write-Host "  0 -> 9" -ForegroundColor Magenta -NoNewline
+Write-Host "   = Set volume with number keys for change detected sound"
 Write-Host "  S" -ForegroundColor Magenta -NoNewline
-Write-Host "        = toggle mute"
-Write-Host "  Ctrl+C" -ForegroundColor Red -NoNewline
-Write-Host "   = stop the watcher"
+Write-Host "        = Toggle mute for change detected sound"
 Write-Host ""
 Set-WatcherVolume -Level $script:volume
 
