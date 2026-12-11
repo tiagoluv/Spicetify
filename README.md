@@ -1,12 +1,13 @@
 # Spicetify
 
-**Repository to store backups of [my own custom spicetify plugins or custom code](https://github.com/tiagoluv/Spicetify/branches).**
+This custom extension makes Spotify remember the volume you had set beforehand.
 
-## Development
+## Installation
+Set the `.js` file available in your Spicetify `AppData\Roaming\spicetify\Extensions` directory.
 
-All of the plugins here are developed by Claude or Gemini.
+Then, in Powershell type this:
 
-These are just little side projects that I do when I'm bored, do not expect maintenance. 
-
-> [!CAUTION]
-> This uses MY own setup, with plugins I develop for MY own convenience. **This may not work well on your end.**
+```powershell
+spicetify config extensions rememberVolume.js
+spicetify apply
+```
