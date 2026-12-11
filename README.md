@@ -1,9 +1,9 @@
 # Spicetify
 
-**Mod Settings Menu** is a custom plugin to store your account dropdown custom plugin settings pages.
+**Mod Settings Menu** is a custom extension to store your account dropdown custom extension settings pages, or hide them.
 
 > [!NOTE]
-> **You can modify the settings at any time in the gear icon.**
+> You can modify the settings at any time in the gear icon.
 
 ## Installation
 Set the `.js` file available in your Spicetify `AppData\Roaming\spicetify\Extensions` directory.
