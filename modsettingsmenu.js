@@ -1,6 +1,15 @@
 (function ModSettingsDropdown() {
     const STORAGE_KEY = "mod-settings-menu:config";
-    const DEFAULT_KEYWORDS = [];
+    const DEFAULT_KEYWORDS = [
+        "moderneq",
+        "experimental features",
+        "youtube link",
+        "cache config",
+        "startup page",
+        "syncify",
+        "spicy lyrics",
+        "track tags" 
+    ];
 
     // Config is persisted in localStorage so it survives Spotify restarts.
     // Shape: { keywords: string[], hidden: string[], showIcons: boolean }
@@ -542,14 +551,19 @@
     // immediately without needing to close/reopen the account menu.
     function applyHiddenItems() {
         const items = document.querySelectorAll(
-            '#context-menu ul[role="menu"] > li, .mod-dropdown-content > *'
+            '#context-menu [role="menu"] > *, .mod-dropdown-content > *'
         );
         items.forEach((item) => {
             if (item.classList.contains('mod-settings-item') || item.classList.contains('mod-menu-separator')) return;
             const itemText = item.textContent.toLowerCase().replace(/\s+/g, ' ').trim();
             const hide = config.hidden.some((k) => itemText.includes(k));
-            if (hide) item.style.setProperty('display', 'none', 'important');
-            else item.style.removeProperty('display');
+            if (hide) { item.style.setProperty('display', 'none', 'important'); return; }
+            // A grouped item's native row is kept in the menu on purpose,
+            // just hidden in place (see groupModItems) -- a proxy row in
+            // the dropdown is what the user actually sees and clicks. Don't
+            // un-hide the real row here, or it'd show up twice.
+            if (item.hasAttribute('data-msm-grouped')) return;
+            item.style.removeProperty('display');
         });
     }
 
@@ -565,14 +579,126 @@
     //   2. rAF-debounce the observer callback below, so at most one
     //      grouping pass runs per animation frame no matter how many
     //      mutation records arrive.
+    // Spicetify.Menu.Item (used by TrackTags, ModernEQ, etc. to register
+    // their own entries) re-renders the whole account menu from its own
+    // internal registry whenever ANY mod registers an item, which can
+    // happen well after the menu first opened (mods load/register at
+    // different times). That re-render wipes any `.mod-settings-item`
+    // header we built on an earlier pass, since it isn't part of
+    // Spicetify's own item list — leaving groupModItems() to build a
+    // second header from scratch on the next pass. dedupeModHeaders()
+    // folds any extras back into the first header (merging their
+    // dropdown contents) so a stray duplicate "Mod Settings" row can
+    // never stick around, whatever triggered the re-render.
+    // Removes any already-duplicated rows inside a dropdown (same
+    // normalized text), keeping the first one. This is for entries that
+    // were duplicated BEFORE the append-time guard in groupModItems()
+    // existed, or got duplicated some other way (a mod re-registering its
+    // item is the known cause: since the account-menu DOM is persistent
+    // across opens, Spotify doesn't dedupe repeat Spicetify.Menu.Item
+    // registrations the way it would a fresh render) -- called on every
+    // pass so a stuck duplicate self-heals instead of needing a new item
+    // to trigger a fresh append.
+    function dedupeDropdownChildren(dropdownContainer) {
+        if (!dropdownContainer) return;
+        const seen = new Set();
+        Array.from(dropdownContainer.children).forEach((child) => {
+            const text = (child.textContent || '').toLowerCase().replace(/\s+/g, ' ').trim();
+            if (seen.has(text)) child.remove();
+            else seen.add(text);
+        });
+    }
+
+    function dedupeModHeaders(menuUl) {
+        // IMPORTANT: `.mod-settings-item` alone is NOT proof an element is
+        // really our header. Confirmed live: Spotify's own menu renderer
+        // can patch a *native* row (e.g. a late-registering mod's menu
+        // item) onto a DOM node position that still carries a class we
+        // added earlier, without clearing it first -- almost certainly
+        // because our header/separator shift every native item's index by
+        // two, and whatever internal diffing Spotify uses to reuse row
+        // nodes by position doesn't know about (and so doesn't strip)
+        // classes it doesn't itself manage. A real header always has our
+        // actual markup inside it (`.mod-dropdown-content`); anything
+        // matching the class without that structure is a contaminated
+        // NATIVE row, not a duplicate header -- and must never be
+        // `.remove()`-d, or we'd be deleting a real menu item (this is
+        // exactly what was making "Spicy Lyrics Settings" disappear).
+        const candidates = Array.from(menuUl.querySelectorAll('.mod-settings-item'));
+        const genuineHeaders = candidates.filter((el) => el.querySelector('.mod-dropdown-content'));
+        candidates
+            .filter((el) => !el.querySelector('.mod-dropdown-content'))
+            .forEach((contaminated) => {
+                contaminated.classList.remove('mod-settings-item', 'nXqk96fy6BDNYRvltieY');
+            });
+        if (genuineHeaders.length === 0) return null;
+        const primary = genuineHeaders[0];
+        const primaryDropdown = primary.querySelector('.mod-dropdown-content');
+        for (let i = 1; i < genuineHeaders.length; i++) {
+            const extra = genuineHeaders[i];
+            const extraDropdown = extra.querySelector('.mod-dropdown-content');
+            if (extraDropdown && primaryDropdown) {
+                Array.from(extraDropdown.children).forEach((child) => primaryDropdown.appendChild(child));
+            }
+            const prevSibling = extra.previousElementSibling;
+            if (prevSibling && prevSibling.classList.contains('mod-menu-separator')) prevSibling.remove();
+            extra.remove();
+        }
+        dedupeDropdownChildren(primaryDropdown);
+        return primary;
+    }
+
     let grouping = false;
     function groupModItems() {
         if (grouping) return;
-        const menuUl = document.querySelector('#context-menu ul[role="menu"]');
+        const menuUl = document.querySelector('#context-menu [role="menu"]');
         if (!menuUl) return;
+
+        ensureMenuAttrObserver();
 
         grouping = true;
         try {
+            dedupeModHeaders(menuUl);
+            // The account-menu DOM is persistent across opens (Spotify only
+            // shows/hides it via tippy, never recreates it), so an item
+            // grouped into our dropdown before the user added it to the
+            // hidden list — or while the config modal's Save ran with the
+            // menu already torn down — stays visible forever otherwise.
+            // Re-applying the current hidden list on every pass (loose
+            // items AND already-grouped ones, since applyHiddenItems()
+            // scans both) keeps it self-correcting regardless of when the
+            // hidden list was edited relative to when grouping happened.
+            applyHiddenItems();
+
+            // Reverse direction: an item we previously grouped, but that no
+            // longer matches a keyword (the user removed it from the
+            // include list) or the hidden list, must come back to looking
+            // like a normal native row -- otherwise it stays stuck hidden
+            // forever (applyHiddenItems() deliberately leaves a grouped
+            // item's display alone, see above), with a dangling proxy left
+            // behind in the dropdown too.
+            Array.from(menuUl.querySelectorAll('[data-msm-grouped]')).forEach((grouped) => {
+                const text = grouped.textContent.toLowerCase().replace(/\s+/g, ' ').trim();
+                const stillModItem = config.keywords.some((modName) => text.includes(modName));
+                const stillHidden = config.hidden.some((k) => text.includes(k));
+                if (stillModItem || stillHidden) return;
+                grouped.removeAttribute('data-msm-grouped');
+                // Confirmed live: Spicy Lyrics ships its own CSS rule --
+                // `#SpicyLyricsSettingsMenuItem { display: none !important; }`
+                // -- hiding its menu item by default (presumably meant to be
+                // shown only via some internal toggle of its own). Clearing
+                // our inline style with removeProperty() just exposes the
+                // item to that rule again, since an author !important
+                // stylesheet rule beats a plain inline style. Only an inline
+                // !important (higher specificity than almost anything) beats
+                // it back, same as we already use to hide items -- so the
+                // un-hide has to fight on equal terms too.
+                grouped.style.setProperty('display', 'flex', 'important');
+                document.querySelectorAll('.mod-dropdown-content [data-msm-proxy-for]').forEach((proxy) => {
+                    if (proxy.getAttribute('data-msm-proxy-for') === text) proxy.remove();
+                });
+            });
+
             // Only look at items that are loose in the menu (ignoring ones
             // already inside our dropdown).
             const directItems = Array.from(menuUl.children);
@@ -595,6 +721,34 @@
                 }
 
                 const isModItem = config.keywords.some(modName => itemText.includes(modName));
+
+                // Not a mod item and not hidden -- this is meant to render
+                // in its native position (where account/profile buttons
+                // are), untouched. But some mods ship their own
+                // `display: none !important` CSS rule on their own menu
+                // entry (confirmed live: SpicyLyrics has
+                // `#SpicyLyricsSettingsMenuItem { display: none !important; }`,
+                // presumably meant to only be shown via some internal
+                // toggle of its own). The ungroup path below already fights
+                // that for an item that WAS grouped and is leaving scope,
+                // by forcing an inline `!important` override back on --
+                // but an item that was NEVER grouped this session (out of
+                // scope from the very first pass, e.g. the user's saved
+                // config already excludes it) never goes through that path
+                // at all, so that external rule is never countered and the
+                // row just silently never appears, with nothing here to
+                // explain why. Clear any stale inline override we may have
+                // left, then check what actually renders -- only force it
+                // back with `!important` if something is still hiding it
+                // after that, so items that are already visible (the
+                // common case) are left completely alone.
+                if (!isModItem) {
+                    item.style.removeProperty('display');
+                    if (getComputedStyle(item).display === 'none') {
+                        item.style.setProperty('display', 'flex', 'important');
+                    }
+                    return;
+                }
 
                 // Found a mod item that's loose in the menu.
                 if (isModItem) {
@@ -675,9 +829,61 @@
                         gearBtn.addEventListener('mousedown', (e) => e.stopPropagation());
                     }
 
-                    // Move the mod's item into our dropdown.
+                    // Mirror the mod's item into our dropdown WITHOUT moving
+                    // it. Confirmed live with Spicy Lyrics: some mods run their
+                    // own periodic internal re-render of their menu entry; if
+                    // that re-render finds its row is no longer where it put
+                    // it (because we reparented it into our dropdown), it
+                    // concludes the row was removed and tears it down for
+                    // good, so the mod never shows again. Leaving the native
+                    // row exactly where Spotify put it (just hidden) means
+                    // that re-render always finds what it expects and never
+                    // has a reason to remove anything. A lightweight proxy
+                    // row carries the visible content instead, and forwards
+                    // clicks to the live native row looked up fresh by text
+                    // each time (never a cached reference, since the mod can
+                    // swap in a brand new DOM node between passes).
                     dropdownContainer = modHeaderLi.querySelector('.mod-dropdown-content');
-                    dropdownContainer.appendChild(item);
+                    item.style.setProperty('display', 'none', 'important');
+                    item.setAttribute('data-msm-grouped', 'true');
+
+                    let proxy = Array.from(dropdownContainer.children).find(
+                        (c) => c.getAttribute('data-msm-proxy-for') === itemText
+                    );
+                    if (!proxy) {
+                        proxy = document.createElement('div');
+                        proxy.setAttribute('data-msm-proxy-for', itemText);
+                        proxy.setAttribute('role', 'button');
+                        proxy.tabIndex = 0;
+                        const forwardClick = (e) => {
+                            e.stopPropagation();
+                            const live = Array.from(menuUl.children).find(
+                                (c) => !c.classList.contains('mod-settings-item')
+                                    && !c.classList.contains('mod-menu-separator')
+                                    && (c.textContent || '').toLowerCase().replace(/\s+/g, ' ').trim() === itemText
+                            );
+                            if (live) live.click();
+                        };
+                        proxy.addEventListener('click', forwardClick);
+                        proxy.addEventListener('keydown', (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                forwardClick(e);
+                            }
+                        });
+                        dropdownContainer.appendChild(proxy);
+                    }
+                    // Keep the proxy's visible content AND styling in sync
+                    // with the live native row. A bare <div> has none of
+                    // Spotify's own row classes (flex layout, padding,
+                    // hover/cursor affordance), which is why it rendered as
+                    // plain stacked text instead of a clickable row -- copy
+                    // the native row's class list across too, every pass,
+                    // so the proxy looks and behaves exactly like a normal
+                    // menu row even if that class list changes.
+                    proxy.innerHTML = item.innerHTML;
+                    proxy.className = item.className;
+                    proxy.style.cursor = 'pointer';
                 }
             });
         } finally {
@@ -687,19 +893,67 @@
 
     // The observer listens for all changes on body. As soon as a mod (like
     // ModernEQ) adds its button to the HTML, this pulls it in immediately.
-    // rAF-debounced: caps this at one grouping pass per animation frame
-    // instead of running synchronously once per mutation record (which,
-    // combined with groupModItems() mutating that same subtree, was the
-    // feedback loop that froze the app — see note above groupModItems()).
-    let rafPending = false;
-    const observer = new MutationObserver(() => {
-        if (rafPending) return;
-        rafPending = true;
-        requestAnimationFrame(() => {
-            rafPending = false;
+    // Debounced: caps this at one grouping pass per tick instead of running
+    // synchronously once per mutation record (which, combined with
+    // groupModItems() mutating that same subtree, was the feedback loop
+    // that froze the app — see note above groupModItems()).
+    //
+    // This used requestAnimationFrame originally, which seemed like the
+    // obvious choice for "run once, next frame" — but rAF callbacks are
+    // fully suspended by the browser whenever the document isn't visible
+    // (document.visibilityState === "hidden", e.g. Spotify's window is
+    // minimized or simply not the focused/foreground window), confirmed
+    // live: a directly-scheduled rAF call never fired at all in that state.
+    // Since grouping only matters while the account menu is open — which
+    // the user can very much do with Spotify in the background — rAF
+    // silently broke the entire extension (nothing ever grouped, nothing
+    // ever got hidden) any time the window wasn't in the foreground.
+    // setTimeout keeps firing regardless of visibility, so it's used here
+    // instead; a 0ms delay still coalesces a burst of mutation records into
+    // one pass per tick, same as the rAF version intended.
+    let debouncePending = false;
+    function scheduleGroupPass() {
+        if (debouncePending) return;
+        debouncePending = true;
+        setTimeout(() => {
+            debouncePending = false;
             groupModItems();
-        });
-    });
-
+        }, 0);
+    }
+    const observer = new MutationObserver(scheduleGroupPass);
     observer.observe(document.body, { childList: true, subtree: true });
+
+    // Backstop poll: some mods (confirmed with Spicy Lyrics) run their own
+    // periodic internal refresh that re-renders/re-owns their native menu
+    // row well after we've moved it into our dropdown -- when that
+    // happens, Spotify's own reconciliation removes the row from wherever
+    // it currently lives (our dropdown included), since it still holds a
+    // live reference to it. Our MutationObservers only re-run grouping
+    // when they see a matching DOM change, which isn't guaranteed to catch
+    // that removal promptly (or at all, if it falls outside what we
+    // observe). A cheap periodic re-group closes that gap: within 2s of
+    // any such external removal, the item (now loose and native again, or
+    // simply missing from the dropdown) gets re-detected and re-grouped,
+    // instead of staying invisible indefinitely.
+    setInterval(scheduleGroupPass, 2000);
+
+    // The account menu's DOM is persistent across opens (Spotify shows/hides
+    // it via a popper, never recreates it -- confirmed live), so simply
+    // reopening it often causes no childList mutation at all on body, which
+    // would otherwise mean a pass never re-runs (and hidden-list / dedupe
+    // fixes never get re-applied) between the first build and whenever
+    // something new happens to register. Rather than watch style/class
+    // attributes on the whole body (which Spotify changes constantly during
+    // normal playback -- progress bar, hover states -- and would retrigger
+    // this far more than needed), lazily attach a second observer scoped
+    // only to #context-menu's own small subtree once it first exists.
+    let menuAttrObserverAttached = false;
+    function ensureMenuAttrObserver() {
+        if (menuAttrObserverAttached) return;
+        const contextMenu = document.getElementById('context-menu');
+        if (!contextMenu) return;
+        const attrObserver = new MutationObserver(scheduleGroupPass);
+        attrObserver.observe(contextMenu, { attributes: true, attributeFilter: ['style', 'class'], subtree: true });
+        menuAttrObserverAttached = true;
+    }
 })();
