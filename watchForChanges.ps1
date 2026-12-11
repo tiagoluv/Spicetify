@@ -14,7 +14,11 @@
 # While running:
 #   A        -> runs "spicetify apply" on demand (skipped if a spicetify
 #               command is already in progress)
-#   E        -> runs "spicetify enable-devtools" on demand (same guard)
+#   E        -> runs "spicetify enable-devtools" on demand (same guard).
+#               If Spotify Debuggable (D) was active, this restores it
+#               automatically afterwards, since enable-devtools restarts
+#               Spotify the same way apply does and would otherwise drop
+#               the debug port silently.
 #   D        -> Launch Spotify Debuggable: relaunches Spotify
 #               debuggable (--remote-debugging-port) and starts/ensures
 #               spotifyConsoleLogger.ps1 is running, so Claude can read live
@@ -181,20 +185,20 @@ function Invoke-SpicetifyCommand {
         $script:busy = $false
     }
 
-    # "apply" restarts Spotify through spicetify's OWN relaunch - a plain
-    # launch with no --remote-debugging-port flag, whatever flag the
-    # previous Spotify process was running with. If debug mode was on
-    # (the user pressed D at some point), that restart silently drops the
-    # debug port entirely: there's then no port left for
+    # Both "apply" and "enable-devtools" restart Spotify through spicetify's
+    # OWN relaunch - a plain launch with no --remote-debugging-port flag,
+    # whatever flag the previous Spotify process was running with. If debug
+    # mode was on (the user pressed D at some point), that restart silently
+    # drops the debug port entirely: there's then no port left for
     # spotifyConsoleLogger.ps1 to ever reconnect to, no matter how long it
     # retries - this (not a flaky WebSocket) is why the live console used
-    # to die for good on every single code-reload until D was pressed
-    # again by hand. Since debug mode was on, re-launch Spotify debuggable
-    # right away so it comes back up the same way it was before this
-    # apply, instead of leaving it as a silent regression the user has to
-    # notice and manually fix every time.
-    if ($Label -eq "apply" -and $script:debuggableActive) {
-        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Debug mode was on - restoring it after 'apply' restarted Spotify without it..." -ForegroundColor DarkCyan
+    # to die for good on every single code-reload, and also on every manual
+    # "enable-devtools" (E), until D was pressed again by hand. Since debug
+    # mode was on, re-launch Spotify debuggable right away so it comes back
+    # up the same way it was before this command, instead of leaving it as
+    # a silent regression the user has to notice and manually fix every time.
+    if (($Label -eq "apply" -or $Label -eq "enable-devtools") -and $script:debuggableActive) {
+        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Debug mode was on - restoring it after '$Label' restarted Spotify without it..." -ForegroundColor DarkCyan
         Start-SpotifyDebuggable
     }
 }
