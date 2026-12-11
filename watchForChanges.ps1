@@ -180,6 +180,23 @@ function Invoke-SpicetifyCommand {
     } finally {
         $script:busy = $false
     }
+
+    # "apply" restarts Spotify through spicetify's OWN relaunch - a plain
+    # launch with no --remote-debugging-port flag, whatever flag the
+    # previous Spotify process was running with. If debug mode was on
+    # (the user pressed D at some point), that restart silently drops the
+    # debug port entirely: there's then no port left for
+    # spotifyConsoleLogger.ps1 to ever reconnect to, no matter how long it
+    # retries - this (not a flaky WebSocket) is why the live console used
+    # to die for good on every single code-reload until D was pressed
+    # again by hand. Since debug mode was on, re-launch Spotify debuggable
+    # right away so it comes back up the same way it was before this
+    # apply, instead of leaving it as a silent regression the user has to
+    # notice and manually fix every time.
+    if ($Label -eq "apply" -and $script:debuggableActive) {
+        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Debug mode was on - restoring it after 'apply' restarted Spotify without it..." -ForegroundColor DarkCyan
+        Start-SpotifyDebuggable
+    }
 }
 
 # --- Spotify debug-port helpers (for live console/error logging) -----------
@@ -215,6 +232,12 @@ $script:loggerPS = $null
 $script:loggerRunspace = $null
 $script:loggerHandle = $null
 
+# Tracks whether Spotify is (meant to be) running with the debug port on,
+# i.e. whether D was pressed and it actually came up. Used so a later
+# "apply" knows to restore debug mode instead of silently dropping it -
+# see the note in Invoke-SpicetifyCommand.
+$script:debuggableActive = $false
+
 function Start-ConsoleLoggerIfNeeded {
     if (-not (Test-Path $script:loggerScript)) {
         Write-Host "[$(Get-Date -Format 'HH:mm:ss')] spotifyConsoleLogger.ps1 not found next to this script - skipping." -ForegroundColor DarkYellow
@@ -238,7 +261,7 @@ function Start-ConsoleLoggerIfNeeded {
         [void]$script:loggerPS.AddParameter("BaseDir", $PSScriptRoot)
 
         $script:loggerHandle = $script:loggerPS.BeginInvoke()
-        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Started spotifyConsoleLogger in-process (no new window) - logging to logs\spotify-console.log" -ForegroundColor Green
+        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Now running spotifyConsoleLogger.ps1" -ForegroundColor DarkYellow
     } catch {
         Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Failed to start console logger in-process: $_" -ForegroundColor Red
     }
@@ -271,10 +294,12 @@ function Start-SpotifyDebuggable {
         $waited += 500
     }
     if (Test-SpotifyDebugPort) {
-        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Spotify debug port $script:debugPort is up." -ForegroundColor Green
+        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Listening on 127.0.0.1:$script:debugPort" -ForegroundColor DarkYellow
+        $script:debuggableActive = $true
         Start-ConsoleLoggerIfNeeded
     } else {
         Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Spotify started but debug port never came up - check manually." -ForegroundColor Red
+        $script:debuggableActive = $false
     }
 }
 

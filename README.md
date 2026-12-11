@@ -1,30 +1,29 @@
 # Spicetify
 
-**WatchForChanges** is a developer tool to assist in applying custom extensions and help agents read and execute code inside Spotify.
+**WatchForChanges** is a developer plugin to assist in applying custom extensions for testing purposes.
 
-## What it does
-You open `watchForChanges.cmd`, then it does this:
-1. The script stops any other copy of it already running,
-2. It enables developer tools once on launch thru spicetify,
-3. It watches your files on `...\AppData\Roaming\spicetify\Extensions` for any change,
-4. When it detects a change, it automatically runs `spicetify apply` for you and plays a [sound](https://create.roblox.com/store/asset/17208361335/Roblox-GUI-Notification-High),
-
-You can also open a port on your network with for agents to help you develop code by accessing your client's developer tools, read below.
-
-## Spotify Debuggable
-Pressing `D` gives agents live access to elements, console, logs, and the ability to run arbitrary code inside Spotify.
-
-This mode switches on a developer door for it, listening at `127.0.0.1:9222` on your network only.
-
-## Shortcuts
+The whole code runs on `watchForChanges.ps1`
 
 | Shortcut | What it does |
 | --- | --- |
 | A | Runs `spicetify apply` |
 | E | Runs `spicetify enable-devtools` |
-| D | Launches [Spotify Debuggable](#spotify-debuggable) |
+| D | Launch [Spotify Debuggable](#spotify-debuggable) |
 | 0 -> 9 | Volume slider for change detected sound |
 | S | Shushes change detected sound |
+
+## What it does
+- You open `watchForChanges.cmd`,
+- It stops any other copy of this script already running,
+- It runs `spicetify enable-devtools` once on launch,
+- It watches your files on `...\AppData\Roaming\spicetify\Extensions` for any change,
+- **When it detects a change, it automatically runs `spicetify apply` for you and plays a [sound](https://create.roblox.com/store/asset/17208361335/Roblox-GUI-Notification-High),**
+- You can also open a port on your network for agents to help you develop code by accessing your client's developer tools.
+
+## Spotify Debuggable
+Pressing `D` gives agents live access to elements, console, logs, and the ability to run arbitrary code inside Spotify.
+
+This mode switches on a developer door for it, listening at `127.0.0.1:9222` on your network only.
 
 ## Recommended
 
