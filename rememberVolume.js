@@ -9,8 +9,8 @@
   // How long to keep re-asserting the restored volume, since Spotify's own
   // startup routine sets volume (e.g. to 100%) *after* extensions load,
   // silently overwriting a one-shot restore.
-  const ENFORCE_DURATION_MS = 8000;
-  const ENFORCE_INTERVAL_MS = 300;
+  const ENFORCE_DURATION_MS = 3000;
+  const ENFORCE_INTERVAL_MS = 700;
 
   function restoreVolume() {
     try {
