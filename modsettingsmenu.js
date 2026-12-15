@@ -1,6 +1,15 @@
 (function ModSettingsDropdown() {
     const STORAGE_KEY = "mod-settings-menu:config";
-    const DEFAULT_KEYWORDS = [];
+    const DEFAULT_KEYWORDS = [
+        "moderneq",
+        "experimental features",
+        "youtube link",
+        "cache config",
+        "startup page",
+        "syncify",
+        "spicy lyrics",
+        "track tags" 
+    ];
 
     // Config is persisted in localStorage so it survives Spotify restarts.
     // Shape: { keywords: string[], hidden: string[], showIcons: boolean }
@@ -872,8 +881,25 @@
                     // the native row's class list across too, every pass,
                     // so the proxy looks and behaves exactly like a normal
                     // menu row even if that class list changes.
-                    proxy.innerHTML = item.innerHTML;
-                    proxy.className = item.className;
+                    // Only touch innerHTML/className when the native
+                    // row's content actually changed. This runs on every
+                    // debounced grouping pass (any body mutation can
+                    // trigger one), and Spotify's current menu churns the
+                    // DOM often enough (hover/focus state) that an
+                    // unconditional overwrite could land mid-click -- the
+                    // user's mousedown lands on a child node, the pass
+                    // replaces that node via innerHTML before mouseup, and
+                    // the browser silently drops the click entirely (no
+                    // same node left to fire it on). Skipping the rewrite
+                    // when nothing changed means a stray pass can't nuke
+                    // whatever the user is mid-press on.
+                    if (proxy.dataset.msmSrcHtml !== item.innerHTML) {
+                        proxy.innerHTML = item.innerHTML;
+                        proxy.dataset.msmSrcHtml = item.innerHTML;
+                    }
+                    if (proxy.className !== item.className) {
+                        proxy.className = item.className;
+                    }
                     proxy.style.cursor = 'pointer';
                 }
             });
