@@ -1,6 +1,6 @@
 # Spicetify
 
-Spicetify extension to set tags in your songs, to categorize released songs and local files.
+A Spicetify extension built to categorize your music in Spotify.
 
 ### CURRENTLY IN DEVELOPMENT
 I work on this whenever I'm bored and free, don't expect this to come out soon
